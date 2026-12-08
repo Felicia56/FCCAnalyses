@@ -8,11 +8,13 @@
 
 #include "TLorentzVector.h"
 #include "VertexingUtils.h"
+#include "Math/Boost.h"
 #include <vector>
 
 namespace FCCAnalyses{
 
 namespace myUtils{
+
 
   struct FCCAnalysesComposite{
     TLorentzVector particle;
@@ -103,7 +105,45 @@ namespace myUtils{
   ROOT::VecOps::RVec<FCCAnalysesComposite2> build_Bd2MuMu(ROOT::VecOps::RVec<VertexingUtils::FCCAnalysesVertex> vertex,
 							  ROOT::VecOps::RVec<edm4hep::ReconstructedParticleData> recop);
 
+  ROOT::VecOps::RVec<float> getTruthQ2s(ROOT::VecOps::RVec<int>& nup_indx,
+					ROOT::VecOps::RVec<int>& num_indx,
+					ROOT::VecOps::RVec<float>& mc_px,
+					ROOT::VecOps::RVec<float>& mc_py,
+					ROOT::VecOps::RVec<float>& mc_pz,
+					ROOT::VecOps::RVec<float>& mc_e);
 
+  ROOT::VecOps::RVec<ROOT::Math::PxPyPzEVector> makeLorentzVectors(const ROOT::VecOps::RVec<float>& px,
+								   const ROOT::VecOps::RVec<float>& py,
+								   const ROOT::VecOps::RVec<float>& pz,
+								   const ROOT::VecOps::RVec<float>& e);
+
+  ROOT::VecOps::RVec<float> getEnergies(ROOT::VecOps::RVec<ROOT::Math::PxPyPzEVector>& vecs);
+  
+  ROOT::VecOps::RVec<ROOT::Math::PxPyPzEVector> boostLorentzVector(ROOT::Math::PxPyPzEVector& Bvec,
+                                                                 ROOT::VecOps::RVec<ROOT::Math::PxPyPzEVector>& Xvec);
+  
+  ROOT::VecOps::RVec<float> getRecoQ2s(ROOT::Math::PxPyPzEVector& Bvec,
+				       ROOT::VecOps::RVec<ROOT::Math::PxPyPzEVector>& Xvec);
+
+  ROOT::VecOps::RVec<float> getRecoQ2Paper(const ROOT::VecOps::RVec<float>& energies,
+					   float parent_mass,
+					   float child_mass);
+
+  ROOT::VecOps::RVec<float> getCosTl(ROOT::VecOps::RVec<ROOT::Math::PxPyPzEVector>& Lvec_L,
+				     ROOT::VecOps::RVec<ROOT::Math::PxPyPzEVector>& Lvec_Lbrest);
+  
+  float getP(ROOT::VecOps::RVec<float>& E,
+	     float parent_mass);
+  
+  std::tuple<ROOT::VecOps::RVec<int>,ROOT::VecOps::RVec<int>,ROOT::VecOps::RVec<int>,ROOT::VecOps::RVec<int>> get_mc_indices(ROOT::VecOps::RVec<float>& mc_pdg,
+															     ROOT::VecOps::RVec<int>& mc_d1,
+															     ROOT::VecOps::RVec<int>& mc_d2,
+															     ROOT::VecOps::RVec<int>& mc_d3,
+															     ROOT::VecOps::RVec<int>& mc_d4,
+															     int parent_pdgid,
+															     int child_pdgid,
+															     int lepton_pdgid);
+  
   ROOT::VecOps::RVec<VertexingUtils::FCCAnalysesVertexMC> get_MCVertexObject(ROOT::VecOps::RVec<edm4hep::MCParticleData> mc,
 									     ROOT::VecOps::RVec<int> ind);
 

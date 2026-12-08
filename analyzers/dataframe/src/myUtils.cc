@@ -24,6 +24,193 @@ float get_z0(TVector3 x, TVector3 p){
 }
 
 
+  // Works only if leptons direct daughters of parent 
+ROOT::VecOps::RVec<float> getTruthQ2s(ROOT::VecOps::RVec<int>& nup_indx,
+				      ROOT::VecOps::RVec<int>& num_indx,
+				      ROOT::VecOps::RVec<float>& mc_px,
+				      ROOT::VecOps::RVec<float>& mc_py,
+				      ROOT::VecOps::RVec<float>& mc_pz,
+				      ROOT::VecOps::RVec<float>& mc_e)
+{
+    ROOT::VecOps::RVec<float> q2s;
+
+    for (size_t i = 0; i < nup_indx.size(); ++i) {
+      int dplus = nup_indx[i];
+      int dminus = num_indx[i];
+      
+      float E  = mc_e[dplus]  + mc_e[dminus];
+      float px = mc_px[dplus] + mc_px[dminus];
+      float py = mc_py[dplus] + mc_py[dminus];
+      float pz = mc_pz[dplus] + mc_pz[dminus];
+      
+      q2s.push_back(E*E - px*px - py*py - pz*pz);
+    }
+
+    return q2s;
+}
+
+ROOT::VecOps::RVec<float> getRecoQ2s(ROOT::Math::PxPyPzEVector& Bvec,
+				     ROOT::VecOps::RVec<ROOT::Math::PxPyPzEVector>& Xvec)
+{
+    ROOT::VecOps::RVec<float> q2s;
+
+    for (size_t i = 0; i < Xvec.size(); ++i) {
+      float q2val = Bvec.Dot(Xvec[i]);
+	if (q2val > 0.) 
+	  q2s.push_back(q2val);
+    }
+    if (q2s.empty())
+      q2s.push_back(0.);
+  
+    return q2s;
+}
+
+ROOT::VecOps::RVec<float> getCosTl(ROOT::VecOps::RVec<ROOT::Math::PxPyPzEVector>& Lvec_L,
+				   ROOT::VecOps::RVec<ROOT::Math::PxPyPzEVector>& Lvec_Lbrest)
+{
+    ROOT::VecOps::RVec<float> cosTl;
+
+    for (size_t i = 0; i < Lvec_Lbrest.size(); ++i) {
+      float val = (Lvec_L[i].Vect().Unit()).Dot(Lvec_Lbrest[i].Vect().Unit());
+      cosTl.push_back(val);
+    }
+    return cosTl;
+}
+
+
+float getP(ROOT::VecOps::RVec<float>& E,
+	   float parent_mass)
+{
+    float out;
+
+    for (auto e : E){
+      float myval = e*e - parent_mass*parent_mass;
+      if (myval > 0.)
+        return std::sqrt(myval);
+    }
+
+    return 0.f;
+}
+  
+ROOT::VecOps::RVec<float> getRecoQ2Paper(const ROOT::VecOps::RVec<float>& energies,
+					 float parent_mass,
+					 float child_mass)
+{
+    ROOT::VecOps::RVec<float> out;
+    out.reserve(energies.size());
+
+    for (const auto& E : energies)
+        out.emplace_back(
+            parent_mass*parent_mass +
+            child_mass*child_mass -
+            2.f*parent_mass*E);
+
+    return out;
+}
+  
+ROOT::VecOps::RVec<ROOT::Math::PxPyPzEVector> makeLorentzVectors(const ROOT::VecOps::RVec<float>& px,
+								 const ROOT::VecOps::RVec<float>& py,
+								 const ROOT::VecOps::RVec<float>& pz,
+								 const ROOT::VecOps::RVec<float>& e)
+{  
+    ROOT::VecOps::RVec<ROOT::Math::PxPyPzEVector> p4s;
+    p4s.reserve(px.size());
+
+    for (size_t i = 0; i < px.size(); ++i) {
+        p4s.emplace_back(px[i], py[i], pz[i], e[i]);
+    }
+
+    return p4s;
+}  
+
+
+ROOT::VecOps::RVec<ROOT::Math::PxPyPzEVector> boostLorentzVector(ROOT::Math::PxPyPzEVector& Bvec,
+								 ROOT::VecOps::RVec<ROOT::Math::PxPyPzEVector>& Xvec)
+{  
+    ROOT::VecOps::RVec<ROOT::Math::PxPyPzEVector> boostedVec;
+    boostedVec.reserve(Xvec.size());
+
+    for (size_t i = 0; i < Xvec.size(); ++i) {
+      boostedVec.emplace_back(ROOT::Math::Boost(Bvec.BoostToCM())(Xvec[i]));
+    }
+
+    return boostedVec;
+}
+
+    
+
+ROOT::VecOps::RVec<float> getEnergies(ROOT::VecOps::RVec<ROOT::Math::PxPyPzEVector>& vecs)
+{
+    ROOT::VecOps::RVec<float> out;
+    out.reserve(vecs.size());
+
+    for (const auto& p : vecs)
+        out.emplace_back(static_cast<float>(p.E()));
+
+    return out;
+}  
+
+
+  
+  std::tuple<ROOT::VecOps::RVec<int>,ROOT::VecOps::RVec<int>,ROOT::VecOps::RVec<int>,ROOT::VecOps::RVec<int>>  get_mc_indices(ROOT::VecOps::RVec<float>& mc_pdg,
+															      ROOT::VecOps::RVec<int>& mc_d1,
+															      ROOT::VecOps::RVec<int>& mc_d2,
+															      ROOT::VecOps::RVec<int>& mc_d3,
+															      ROOT::VecOps::RVec<int>& mc_d4,
+															      int parent_pdgid,
+															      int child_pdgid,
+															      int lepton_pdgid)
+{
+    ROOT::VecOps::RVec<int> parent_indx;
+    ROOT::VecOps::RVec<int> child_indx;
+    ROOT::VecOps::RVec<int> lplus_indx;
+    ROOT::VecOps::RVec<int> lminus_indx;
+
+    for (size_t i = 0; i < mc_pdg.size(); ++i) {
+
+      if (abs(mc_pdg[i]) != abs(parent_pdgid)) continue;
+        int d1 = mc_d1[i];
+        int d2 = mc_d2[i];
+        int d3 = mc_d3[i];
+        int d4 = mc_d4[i];
+
+	int dplus  = -1;
+	int dminus = -1;
+	int dhad = -1;
+	// Checks all the daughters
+	// Usually d1 is had, d2 nu and d3 anti-nu
+	for (auto d : {d1, d2, d3, d4}) {
+	  if (d<0) continue;
+	  if (mc_pdg[d] == lepton_pdgid)
+	    dplus = d;
+	  else if (mc_pdg[d] == -lepton_pdgid)
+	    dminus = d;
+	  else if (std::abs(mc_pdg[d]) == std::abs(child_pdgid))
+	    dhad = d;
+	}
+	
+	// is the case if there are no daughters
+        if (dplus<0 || dminus<0 || dhad<0) continue;
+
+	parent_indx.push_back(i);
+	child_indx.push_back(dhad);
+	lplus_indx.push_back(dplus);
+	lminus_indx.push_back(dminus);
+       
+    }
+
+    if (parent_indx.empty()) {
+      parent_indx.push_back(-999);
+      child_indx.push_back(-999);
+      lplus_indx.push_back(-999);
+      lminus_indx.push_back(-999);
+	}
+    
+    return std::make_tuple(parent_indx,child_indx,lplus_indx,lminus_indx);
+}
+  
+
+  
 int get_Npos(ROOT::VecOps::RVec<float> in){
   int result=0;
   for(auto &p:in)
@@ -925,6 +1112,8 @@ ROOT::VecOps::RVec<FCCAnalysesComposite2> add_truthmatched2(ROOT::VecOps::RVec<F
   return comp;
 }
 
+
+  
 ROOT::VecOps::RVec<int> get_compmc(ROOT::VecOps::RVec<FCCAnalysesComposite> in){
 
   ROOT::VecOps::RVec<int> result;
