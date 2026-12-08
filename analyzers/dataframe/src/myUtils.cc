@@ -55,7 +55,8 @@ ROOT::VecOps::RVec<float> getRecoQ2s(ROOT::Math::PxPyPzEVector& Bvec,
     ROOT::VecOps::RVec<float> q2s;
 
     for (size_t i = 0; i < Xvec.size(); ++i) {
-      float q2val = Bvec.Dot(Xvec[i]);
+      
+      float q2val = (Bvec - Xvec[i]).Dot(Bvec - Xvec[i]);
 	if (q2val > 0.) 
 	  q2s.push_back(q2val);
     }
