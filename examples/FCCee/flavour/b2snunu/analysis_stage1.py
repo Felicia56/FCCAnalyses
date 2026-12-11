@@ -116,6 +116,7 @@ class Analysis():
         parent_pdgid = self.parent_pdgid
         lepton_pdgid = self.lepton_pdgid
 
+        Z_mass = 91.188
         parent_mass = mass_dict[parent_pdgid]
         child_mass  = mass_dict[child_pdgid]
         
@@ -169,7 +170,33 @@ class Analysis():
                .Define("qsq_true", f"FCCAnalyses::myUtils::getTruthQ2s(nup_indx,num_indx,MC_px, MC_py, MC_pz, MC_e)")
                .Define("E_Lb_true", "Take(MC_e,B_indx)")
                .Define("p_Lb_true", "Take(MC_p,B_indx)")
+               .Define("px_Lb_true", "Take(MC_px,B_indx)")
+               .Define("py_Lb_true", "Take(MC_py,B_indx)")
+               .Define("pz_Lb_true", "Take(MC_pz,B_indx)")
+
+               .Define("E_L_true", "Take(MC_e,X_indx)")
+               .Define("p_L_true", "Take(MC_p,X_indx)")
+               .Define("px_L_true", "Take(MC_px,X_indx)")
+               .Define("py_L_true", "Take(MC_py,X_indx)")
+               .Define("pz_L_true", "Take(MC_pz,X_indx)")
                    
+               .Define("px_nunu_true", "px_Lb_true - Take(MC_px,X_indx)")
+               .Define("py_nunu_true", "py_Lb_true - Take(MC_py,X_indx)")
+               .Define("pz_nunu_true", "pz_Lb_true - Take(MC_pz,X_indx)")
+
+
+               # Check boost
+               .Define("Lvec_true", f"FCCAnalyses::myUtils::makeLorentzVectors(px_L_true, py_L_true, pz_L_true, E_L_true)")
+               .Define("Lbvec_true", f"FCCAnalyses::myUtils::makeLorentzVectors(px_Lb_true, py_Lb_true, pz_Lb_true, E_Lb_true)")
+               .Define("Lbvec_Lbrest_true", "FCCAnalyses::myUtils::boostLorentzVector(Lbvec_true,Lbvec_true)")
+               .Define("E_Lb_Lbrest_true", "FCCAnalyses::myUtils::getEnergies(Lbvec_Lbrest_true)")
+               .Define("p_Lb_Lbrest_true", "FCCAnalyses::myUtils::getMom(Lbvec_Lbrest_true)")
+
+                   
+               .Define("Lvec_Lbrest_true", "FCCAnalyses::myUtils::boostLorentzVector(Lbvec_true, Lvec_true)")
+               .Define("E_L_Lbrest_true", "FCCAnalyses::myUtils::getEnergies(Lvec_Lbrest_true)")
+               .Define("qsq_paper_true", f"FCCAnalyses::myUtils::getRecoQ2Paper(E_L_Lbrest_true, {parent_mass}, {child_mass})")
+               .Define("cosTL_true", "FCCAnalyses::myUtils::getCosTl(Lvec_true,Lvec_Lbrest_true)")
 
                #############################################
                ##               Build MC Vertex           ##
@@ -268,6 +295,8 @@ class Analysis():
                ############################################# 
                .Define(f"EVT_N{candidates}",              f"float(FCCAnalyses::myUtils::getFCCAnalysesComposite_N({candidates}Candidates))")
                .Filter(f"EVT_N{candidates}>0")
+               ## Feli tightened filter here
+               #.Filter(f"EVT_N{candidates}==1")
 
 
                #############################################
@@ -389,84 +418,102 @@ class Analysis():
                ##        qsq and cosTheta angle           ##
                ############################################# 
 
-               # Values really much the same
+               ## Needed generally
                .Define("E_L_constr", f"sqrt({candidates}Candidates_p*{candidates}Candidates_p + {child_mass}*{child_mass})")
                .Define("E_L", f"sqrt({candidates}Candidates_p*{candidates}Candidates_p + {candidates}Candidates_mass*{candidates}Candidates_mass)")
-               .Define("E_L_size", "E_L.size()")
-               .Define("Lvec_L", f"FCCAnalyses::myUtils::makeLorentzVectors({candidates}Candidates_px, {candidates}Candidates_py, {candidates}Candidates_pz, E_L)")
-                   
-               #.Define("Lvec_L", f"ROOT::Math::PxPyPzEVector({candidates}Candidates_px[0],{candidates}Candidates_py[0],{candidates}Candidates_pz[0],E_L[0])")
+               # Lorentzvector -> Lvec like Lambda vec
+               .Define("Lvec", f"FCCAnalyses::myUtils::makeLorentzVectors({candidates}Candidates_px, {candidates}Candidates_py, {candidates}Candidates_pz, E_L)")
                .Define("vec_thrust", "TVector3(EVT_Thrust_X, EVT_Thrust_Y, EVT_Thrust_Z)")
                .Define("vec_thrust_unit", "vec_thrust.Unit()")
 
-               # Assume: visible E in signal hemi = Lb energy 
+               ## Assume: visible E in signal hemi = Lb energy 
                .Define("E_Lb", "EVT_ThrustEmin_E")
-               .Define("p_Lb", f"std::max(sqrt(E_Lb*E_Lb - {parent_mass}*{parent_mass}), 0.)")
-               .Define("Lbvec", "ROOT::Math::PxPyPzEVector(p_Lb*vec_thrust_unit.X(), p_Lb*vec_thrust_unit.Y(), p_Lb*vec_thrust_unit.Z(), E_Lb)")
-               #.Define("qsq", "Lbvec.Dot(Lvec_L)")
-               .Define("qsq", "FCCAnalyses::myUtils::getRecoQ2s(Lbvec, Lvec_L)")
+               .Define("p_Lb", f"sqrt(std::max(E_Lb*E_Lb - {parent_mass}*{parent_mass}, 0.))")
+               # makeBLorentzVectors only for method a + b where E is not a vector
+               .Define("Lbvec", f"FCCAnalyses::myUtils::makeBLorentzVectors({candidates}Candidates_px, {candidates}Candidates_py, {candidates}Candidates_pz, vec_thrust_unit, p_Lb, E_Lb)")
+               .Define("qsq", "FCCAnalyses::myUtils::getRecoQ2s(Lbvec, Lvec)")
 
-                # Defne cosT angle                                               
-               #.Define("Lvec_Lbrest", "ROOT::Math::Boost(Lbvec.BoostToCM())(Lvec_L)")
-               #.Define("E_L_Lbrest", "Lvec_Lbrest.E()")
-               #.Define("cosTL", "(Lvec_L.Vect().Unit()).Dot(Lvec_Lbrest.Vect().Unit())")
-               #.Define("qsq_paper", f"{parent_mass}*{parent_mass} + {child_mass}*{child_mass} - 2*{parent_mass}*E_L_Lbrest")
-               .Define("Lvec_Lbrest", "FCCAnalyses::myUtils::boostLorentzVector(Lbvec, Lvec_L)")
-               #.Define("E_L_Lbrest", "ROOT::VecOps::Map(Lvec_Lbrest, [](const ROOT::Math::PxPyPzEVector&  p) -> float { return p.E(); })")
-               #.Define("qsq_paper", f"ROOT::VecOps::Map(E_L_Lbrest, [](const auto& E){{ return {parent_mass}*{parent_mass} + {child_mass}*{child_mass} - 2*{parent_mass}*E; }})")
-               #.Define("cosTL", "(Lvec_L.Vect().Unit()).Dot(Lvec_Lbrest.Vect().Unit())")
+               # Check boost
+               .Define("Lbvec_Lbrest", "FCCAnalyses::myUtils::boostLorentzVector(Lbvec,Lbvec)")
+               .Define("E_Lb_Lbrest", "FCCAnalyses::myUtils::getEnergies(Lbvec_Lbrest)")
+               .Define("p_Lb_Lbrest", "FCCAnalyses::myUtils::getMom(Lbvec_Lbrest)")
+                   
+               .Define("Lvec_Lbrest", "FCCAnalyses::myUtils::boostLorentzVector(Lbvec, Lvec)")
                .Define("E_L_Lbrest", "FCCAnalyses::myUtils::getEnergies(Lvec_Lbrest)")
                .Define("qsq_paper", f"FCCAnalyses::myUtils::getRecoQ2Paper(E_L_Lbrest, {parent_mass}, {child_mass})")
-               .Define("cosTL", "FCCAnalyses::myUtils::getCosTl(Lvec_L,Lvec_Lbrest)")
+               .Define("cosTL", "FCCAnalyses::myUtils::getCosTl(Lvec,Lvec_Lbrest)")
 
-                # Assume: max E in other hemisphere = E_Lb
+               ## Assume: max E in other hemisphere = E_Lb
                .Define("E_Lb_alt", "EVT_ThrustEmax_E")
-               .Define("p_Lb_alt", f"std::max(sqrt(E_Lb_alt*E_Lb_alt - {parent_mass}*{parent_mass}), 0.)")
-               .Define("Lbvec_alt", "ROOT::Math::PxPyPzEVector(p_Lb_alt*vec_thrust_unit.X(), p_Lb_alt*vec_thrust_unit.Y(), p_Lb_alt*vec_thrust_unit.Z(), E_Lb_alt)")
-               .Define("qsq_alt", "FCCAnalyses::myUtils::getRecoQ2s(Lbvec_alt, Lvec_L)")
-               #.Define("qsq_alt", "Lbvec_alt.Dot(Lvec_L)")
+               .Define("p_Lb_alt", f"sqrt(std::max(E_Lb_alt*E_Lb_alt - {parent_mass}*{parent_mass}, 0.))")
+               # makeBLorentzVectors only for method a + b where E is not a vector
+               .Define("Lbvec_alt", f"FCCAnalyses::myUtils::makeBLorentzVectors({candidates}Candidates_px, {candidates}Candidates_py, {candidates}Candidates_pz, vec_thrust_unit, p_Lb_alt, E_Lb_alt)")
+               .Define("qsq_alt", "FCCAnalyses::myUtils::getRecoQ2s(Lbvec_alt, Lvec)")
 
-                # Alternative cosTL angle
-               #.Define("Lvec_Lbrest_alt", "ROOT::Math::Boost(Lbvec_alt.BoostToCM())(Lvec_L)")
-               #.Define("E_L_Lbrest_alt", "Lvec_Lbrest_alt.E()")
-               #.Define("cosTL_alt", "(Lvec_L.Vect().Unit()).Dot(Lvec_Lbrest_alt.Vect().Unit())")
-               #.Define("qsq_paper_alt", f"{parent_mass}*{parent_mass} + {child_mass}*{child_mass} - 2*{parent_mass}*E_L_Lbrest_alt")
-               .Define("Lvec_Lbrest_alt", "FCCAnalyses::myUtils::boostLorentzVector(Lbvec_alt, Lvec_L)")
-               #.Define("E_L_Lbrest_alt", "ROOT::VecOps::Map(Lvec_Lbrest_alt, [](const ROOT::Math::PxPyPzEVector&  p) -> float { return p.E(); })")
-               #.Define("qsq_paper_alt", f"ROOT::VecOps::Map(E_L_Lbrest_alt, [](const auto& E){{ return {parent_mass}*{parent_mass} + {child_mass}*{child_mass} - 2*{parent_mass}*E; }})")
+               # Check boost
+               .Define("Lbvec_Lbrest_alt", "FCCAnalyses::myUtils::boostLorentzVector(Lbvec_alt,Lbvec_alt)")
+               .Define("E_Lb_Lbrest_alt", "FCCAnalyses::myUtils::getEnergies(Lbvec_Lbrest_alt)")
+               .Define("p_Lb_Lbrest_alt", "FCCAnalyses::myUtils::getMom(Lbvec_Lbrest_alt)")
+
+               .Define("Lvec_Lbrest_alt", "FCCAnalyses::myUtils::boostLorentzVector(Lbvec_alt, Lvec)")
                .Define("E_L_Lbrest_alt", "FCCAnalyses::myUtils::getEnergies(Lvec_Lbrest_alt)")
                .Define("qsq_paper_alt", f"FCCAnalyses::myUtils::getRecoQ2Paper(E_L_Lbrest_alt, {parent_mass}, {child_mass})")
-               #.Define("cosTL_alt", "ROOT::VecOps::Map(Lvec_L, Lvec_Lbrest_alt, [](const auto& a, const auto& b){ return a.Vect().Unit().Dot(b.Vect().Unit()); })")
-               .Define("cosTL_alt", "FCCAnalyses::myUtils::getCosTl(Lvec_L,Lvec_Lbrest_alt)")
+               .Define("cosTL_alt", "FCCAnalyses::myUtils::getCosTl(Lvec,Lvec_Lbrest_alt)")
 
-                # Assume: max E in other hemisphere - Emin + E_L = E_Lb
-               #.Define("E_Lb_alt2", "EVT_ThrustEmax_E - EVT_ThrustEmin_E + E_L[0]")
-               .Define("E_Lb_alt2", f"ROOT::VecOps::Where( ((EVT_ThrustEmax_E - EVT_ThrustEmin_E + E_L)*(EVT_ThrustEmax_E - EVT_ThrustEmin_E + E_L) - {parent_mass}*{parent_mass} > 0), (EVT_ThrustEmax_E - EVT_ThrustEmin_E + E_L), 0.f)")
-               #.Define("p_Lb_alt2", f"std::max(sqrt(E_Lb_alt2*E_Lb_alt2 - {parent_mass}*{parent_mass}), 0.)")
-               #.Define("p_Lb_alt2", f"sqrt(std::max(E_Lb_alt2[0]*E_Lb_alt2[0] - {parent_mass}*{parent_mass},0.f))")
+               ## Hemisphere-difference method                
+               .Define("Lb_tuple", f"FCCAnalyses::myUtils::makeBLorentzVectors2({candidates}Candidates_px, {candidates}Candidates_py, {candidates}Candidates_pz, E_L, vec_thrust_unit, {parent_mass}, EVT_ThrustEmax_E - EVT_ThrustEmin_E)")
+               .Define("Lbvec_HemDiff", "std::get<0>(Lb_tuple)")
+               .Define("p_Lb_HemDiff", "std::get<1>(Lb_tuple)")
+               .Define("E_Lb_HemDiff", "std::get<2>(Lb_tuple)")
+
+               # Check boost
+               .Define("Lbvec_Lbrest_HemDiff", "FCCAnalyses::myUtils::boostLorentzVector(Lbvec_HemDiff,Lbvec_HemDiff)")
+               .Define("E_Lb_Lbrest_HemDiff", "FCCAnalyses::myUtils::getEnergies(Lbvec_Lbrest_HemDiff)")
+               .Define("p_Lb_Lbrest_HemDiff", "FCCAnalyses::myUtils::getMom(Lbvec_Lbrest_HemDiff)")
+
                    
-               ## Non optimal - just returns the first p_Lb value that there is available. 
-               .Define("p_Lb_alt2", f"FCCAnalyses::myUtils::getP(E_Lb_alt2,{parent_mass})")
-               ## Again non optimal.. 
-               .Define("Lbvec_alt2", f"ROOT::Math::PxPyPzEVector(p_Lb_alt2*vec_thrust_unit.X(), p_Lb_alt2*vec_thrust_unit.Y(), p_Lb_alt2*vec_thrust_unit.Z(), sqrt(p_Lb_alt2*p_Lb_alt2 + {parent_mass}*{parent_mass}))")
-               .Define("qsq_alt2", "FCCAnalyses::myUtils::getRecoQ2s(Lbvec_alt2, Lvec_L)")
-               #.Define("qsq_alt2", "Lbvec_alt2.Dot(Lvec_L)")
-                   #(Lbvec_alt2.X() - pPiCandidates_px)*(Lbvec_alt2.X() - pPiCandidates_px) - (Lbvec_alt2.Y() - pPiCandidates_py)*(Lbvec_alt2.Y() - pPiCandidates_py) - (Lbvec_alt2.Z() - pPiCandidates_pz)*(Lbvec_alt2.Z() - pPiCandidates_pz)")
+               .Define("qsq_HemDiff", "FCCAnalyses::myUtils::getRecoQ2s(Lbvec_HemDiff, Lvec)")
+               .Define("Lvec_Lbrest_HemDiff", "FCCAnalyses::myUtils::boostLorentzVector(Lbvec_HemDiff, Lvec)")
+               .Define("E_L_Lbrest_HemDiff", "FCCAnalyses::myUtils::getEnergies(Lvec_Lbrest_HemDiff)")
+               .Define("qsq_paper_HemDiff", f"FCCAnalyses::myUtils::getRecoQ2Paper(E_L_Lbrest_HemDiff, {parent_mass}, {child_mass})")
+               .Define("cosTL_HemDiff", "FCCAnalyses::myUtils::getCosTl(Lvec,Lvec_Lbrest_HemDiff)")
 
-               # Alternative cosTL angle
-               #.Define("Lvec_Lbrest_alt2", "ROOT::Math::Boost(Lbvec_alt2.BoostToCM())(Lvec_L)")
-               #.Define("E_L_Lbrest_alt2", "Lvec_Lbrest_alt2.E()")
-               #.Define("cosTL_alt2", "(Lvec_L.Vect().Unit()).Dot(Lvec_Lbrest_alt2.Vect().Unit())")
-               #.Define("qsq_paper_alt2", f"{parent_mass}*{parent_mass} + {child_mass}*{child_mass} - 2*{parent_mass}*E_L_Lbrest_alt2")
-               .Define("Lvec_Lbrest_alt2", "FCCAnalyses::myUtils::boostLorentzVector(Lbvec_alt2, Lvec_L)")
-               #.Define("E_L_Lbrest_alt2", "Map(Lvec_Lbrest_alt2, [](const ROOT::Math::PxPyPzEVector& p){ return p.E();})")
-               #.Define("qsq_paper_alt2", f"ROOT::VecOps::Map(E_L_Lbrest_alt2, [](const auto& E){{ return {parent_mass}*{parent_mass} + {child_mass}*{child_mass} - 2*{parent_mass}*E; }})")
-               .Define("E_L_Lbrest_alt2", "FCCAnalyses::myUtils::getEnergies(Lvec_Lbrest_alt2)")
-               .Define("qsq_paper_alt2", f"FCCAnalyses::myUtils::getRecoQ2Paper(E_L_Lbrest_alt2, {parent_mass}, {child_mass})")
-               #.Define("cosTL_alt2", "ROOT::VecOps::Map(Lvec_L, Lvec_Lbrest_alt2, [](const auto& a, const auto& b){ return a.Vect().Unit().Dot(b.Vect().Unit()); })")
-               .Define("cosTL_alt2", "FCCAnalyses::myUtils::getCosTl(Lvec_L,Lvec_Lbrest_alt2)")
-                   )
+               ## Recoil difference
+               .Define("Lb_tuple_RecoilDiff", f"FCCAnalyses::myUtils::makeBLorentzVectors2({candidates}Candidates_px, {candidates}Candidates_py, {candidates}Candidates_pz, E_L, vec_thrust_unit, {parent_mass}, {Z_mass} - (EVT_ThrustEmax_E + EVT_ThrustEmin_E))")
+               .Define("Lbvec_RecoilDiff", "std::get<0>(Lb_tuple_RecoilDiff)")
+               .Define("p_Lb_RecoilDiff", "std::get<1>(Lb_tuple_RecoilDiff)")
+               .Define("E_Lb_RecoilDiff", "std::get<2>(Lb_tuple_RecoilDiff)")
+               
+               # Check boost
+               .Define("Lbvec_Lbrest_RecoilDiff", "FCCAnalyses::myUtils::boostLorentzVector(Lbvec_RecoilDiff,Lbvec_RecoilDiff)")
+               .Define("E_Lb_Lbrest_RecoilDiff", "FCCAnalyses::myUtils::getEnergies(Lbvec_Lbrest_RecoilDiff)")
+               .Define("p_Lb_Lbrest_RecoilDiff", "FCCAnalyses::myUtils::getMom(Lbvec_Lbrest_RecoilDiff)")
 
+               .Define("qsq_RecoilDiff", "FCCAnalyses::myUtils::getRecoQ2s(Lbvec_RecoilDiff, Lvec)")
+               .Define("Lvec_Lbrest_RecoilDiff", "FCCAnalyses::myUtils::boostLorentzVector(Lbvec_RecoilDiff, Lvec)")
+               .Define("E_L_Lbrest_RecoilDiff", "FCCAnalyses::myUtils::getEnergies(Lvec_Lbrest_RecoilDiff)")
+               .Define("qsq_paper_RecoilDiff", f"FCCAnalyses::myUtils::getRecoQ2Paper(E_L_Lbrest_RecoilDiff, {parent_mass}, {child_mass})")
+               .Define("cosTL_RecoilDiff", "FCCAnalyses::myUtils::getCosTl(Lvec,Lvec_Lbrest_RecoilDiff)")
+
+               ## Signal-side method
+               .Define("Lb_tuple_SignalSide", f"FCCAnalyses::myUtils::makeBLorentzVectors2({candidates}Candidates_px, {candidates}Candidates_py, {candidates}Candidates_pz, E_L, vec_thrust_unit, {parent_mass}, {Z_mass}/2 - EVT_ThrustEmin_E)")
+               .Define("Lbvec_SignalSide", "std::get<0>(Lb_tuple_SignalSide)")
+               .Define("p_Lb_SignalSide", "std::get<1>(Lb_tuple_SignalSide)")
+               .Define("E_Lb_SignalSide", "std::get<2>(Lb_tuple_SignalSide)")
+               
+               # Check boost
+               .Define("Lbvec_Lbrest_SignalSide", "FCCAnalyses::myUtils::boostLorentzVector(Lbvec_SignalSide,Lbvec_SignalSide)")
+               .Define("E_Lb_Lbrest_SignalSide", "FCCAnalyses::myUtils::getEnergies(Lbvec_Lbrest_SignalSide)")
+               .Define("p_Lb_Lbrest_SignalSide", "FCCAnalyses::myUtils::getMom(Lbvec_Lbrest_SignalSide)")
+
+               .Define("qsq_SignalSide", "FCCAnalyses::myUtils::getRecoQ2s(Lbvec_SignalSide, Lvec)")
+               .Define("Lvec_Lbrest_SignalSide", "FCCAnalyses::myUtils::boostLorentzVector(Lbvec_SignalSide, Lvec)")
+               .Define("E_L_Lbrest_SignalSide", "FCCAnalyses::myUtils::getEnergies(Lvec_Lbrest_SignalSide)")
+               .Define("qsq_paper_SignalSide", f"FCCAnalyses::myUtils::getRecoQ2Paper(E_L_Lbrest_SignalSide, {parent_mass}, {child_mass})")
+               .Define("cosTL_SignalSide", "FCCAnalyses::myUtils::getCosTl(Lvec,Lvec_Lbrest_SignalSide)")
+               
+               )
+        
         if not self.training and not noMVA:
             dframe2 = (dframe2
                # Build MVA 
@@ -537,14 +584,34 @@ class Analysis():
                 f"{candidates}Candidates_h2p", f"{candidates}Candidates_h2q", f"{candidates}Candidates_h2m", f"{candidates}Candidates_h2type",
                 f"{candidates}Candidates_h2d0", f"{candidates}Candidates_h2z0",
             
-                "E_L","E_L_constr", "E_L_size",
-                "E_Lb_alt","E_Lb", "E_Lb_alt2", "p_Lb", "p_Lb_alt", "p_Lb_alt2", 
-                "qsq","E_L_Lbrest","qsq_paper","cosTL",
-                "qsq_alt","E_L_Lbrest_alt","qsq_paper_alt","cosTL_alt",
-                "qsq_alt2","E_L_Lbrest_alt2","qsq_paper_alt2","cosTL_alt2",
-                "qsq_true", "E_Lb_true", "p_Lb_true",
+                "E_L","E_L_constr", 
                 "CUT_hasCandEmin",
+                # first method
+                "E_Lb", "p_Lb",
+                "E_Lb_Lbrest", "p_Lb_Lbrest",
+                "qsq","E_L_Lbrest","qsq_paper","cosTL",
+                # alternative method
+                "E_Lb_alt", "p_Lb_alt",
+                "E_Lb_Lbrest_alt", "p_Lb_Lbrest_alt",
+                "qsq_alt","E_L_Lbrest_alt","qsq_paper_alt","cosTL_alt",
+                # Hemisphere difference
+                "E_Lb_HemDiff", "p_Lb_HemDiff",
+                "E_Lb_Lbrest_HemDiff", "p_Lb_Lbrest_HemDiff",
+                "qsq_HemDiff","E_L_Lbrest_HemDiff","qsq_paper_HemDiff","cosTL_HemDiff",
+                # Recoil difference
+                "E_Lb_RecoilDiff", "p_Lb_RecoilDiff",
+                "E_Lb_Lbrest_RecoilDiff", "p_Lb_Lbrest_RecoilDiff",
+                "qsq_RecoilDiff","E_L_Lbrest_RecoilDiff","qsq_paper_RecoilDiff","cosTL_RecoilDiff",
+                # Signal-side
+                "E_Lb_SignalSide", "p_Lb_SignalSide",
+                "E_Lb_Lbrest_SignalSide", "p_Lb_Lbrest_SignalSide",
+                "qsq_SignalSide","E_L_Lbrest_SignalSide","qsq_paper_SignalSide","cosTL_SignalSide",
+                # True values
                 "B_indx", "X_indx", "nup_indx", "num_indx",   
+                "E_Lb_true", "p_Lb_true", "px_Lb_true", "py_Lb_true", "pz_Lb_true",
+                "E_L_true", "p_L_true", "px_L_true", "py_L_true", "pz_L_true",
+                "px_nunu_true", "py_nunu_true", "pz_nunu_true",
+                "qsq_true", "qsq_paper_true", "cosTL_true",
                 ]
         if not self.training:
             branch_list.append("EVT_MVA1")

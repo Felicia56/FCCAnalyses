@@ -112,28 +112,42 @@ namespace myUtils{
 					ROOT::VecOps::RVec<float>& mc_pz,
 					ROOT::VecOps::RVec<float>& mc_e);
 
-  ROOT::VecOps::RVec<ROOT::Math::PxPyPzEVector> makeLorentzVectors(const ROOT::VecOps::RVec<float>& px,
-								   const ROOT::VecOps::RVec<float>& py,
-								   const ROOT::VecOps::RVec<float>& pz,
-								   const ROOT::VecOps::RVec<float>& e);
-
+  ROOT::VecOps::RVec<ROOT::Math::PxPyPzEVector> makeLorentzVectors(ROOT::VecOps::RVec<float>& px,
+								   ROOT::VecOps::RVec<float>& py,
+								   ROOT::VecOps::RVec<float>& pz,
+								   ROOT::VecOps::RVec<float>& e);
+  
+  ROOT::VecOps::RVec<ROOT::Math::PxPyPzEVector> makeBLorentzVectors(ROOT::VecOps::RVec<float>& X_px,
+                                                                    ROOT::VecOps::RVec<float>& X_py,
+                                                                    ROOT::VecOps::RVec<float>& X_pz,
+                                                                    TVector3 & vec_thrust_unit,
+                                                                    const double& B_p,
+                                                                    const double& B_e);
+  
+  std::tuple<ROOT::VecOps::RVec<ROOT::Math::PxPyPzEVector>,ROOT::VecOps::RVec<float>,ROOT::VecOps::RVec<float>> makeBLorentzVectors2(ROOT::VecOps::RVec<float>& X_px,
+																     ROOT::VecOps::RVec<float>& X_py,
+																     ROOT::VecOps::RVec<float>& X_pz,
+																     ROOT::VecOps::RVec<float>& X_e,
+																     TVector3 & vec_thrust_unit,
+																     double parent_mass,
+																     const float& nunu_e);
+  
   ROOT::VecOps::RVec<float> getEnergies(ROOT::VecOps::RVec<ROOT::Math::PxPyPzEVector>& vecs);
-  
-  ROOT::VecOps::RVec<ROOT::Math::PxPyPzEVector> boostLorentzVector(ROOT::Math::PxPyPzEVector& Bvec,
-                                                                 ROOT::VecOps::RVec<ROOT::Math::PxPyPzEVector>& Xvec);
-  
-  ROOT::VecOps::RVec<float> getRecoQ2s(ROOT::Math::PxPyPzEVector& Bvec,
-				       ROOT::VecOps::RVec<ROOT::Math::PxPyPzEVector>& Xvec);
 
-  ROOT::VecOps::RVec<float> getRecoQ2Paper(const ROOT::VecOps::RVec<float>& energies,
+  ROOT::VecOps::RVec<float> getMom(ROOT::VecOps::RVec<ROOT::Math::PxPyPzEVector>& vecs);
+  
+  ROOT::VecOps::RVec<ROOT::Math::PxPyPzEVector> boostLorentzVector(ROOT::VecOps::RVec<ROOT::Math::PxPyPzEVector>& Bvec,
+								   ROOT::VecOps::RVec<ROOT::Math::PxPyPzEVector>& Xvec);
+  
+  ROOT::VecOps::RVec<float> getRecoQ2s(ROOT::VecOps::RVec<ROOT::Math::PxPyPzEVector>& Bvec,
+					ROOT::VecOps::RVec<ROOT::Math::PxPyPzEVector>& Xvec);  
+  
+  ROOT::VecOps::RVec<float> getRecoQ2Paper(ROOT::VecOps::RVec<float>& energies,
 					   float parent_mass,
 					   float child_mass);
 
   ROOT::VecOps::RVec<float> getCosTl(ROOT::VecOps::RVec<ROOT::Math::PxPyPzEVector>& Lvec_L,
 				     ROOT::VecOps::RVec<ROOT::Math::PxPyPzEVector>& Lvec_Lbrest);
-  
-  float getP(ROOT::VecOps::RVec<float>& E,
-	     float parent_mass);
   
   std::tuple<ROOT::VecOps::RVec<int>,ROOT::VecOps::RVec<int>,ROOT::VecOps::RVec<int>,ROOT::VecOps::RVec<int>> get_mc_indices(ROOT::VecOps::RVec<float>& mc_pdg,
 															     ROOT::VecOps::RVec<int>& mc_d1,

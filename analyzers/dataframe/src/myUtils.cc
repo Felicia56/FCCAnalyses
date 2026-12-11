@@ -49,14 +49,16 @@ ROOT::VecOps::RVec<float> getTruthQ2s(ROOT::VecOps::RVec<int>& nup_indx,
     return q2s;
 }
 
-ROOT::VecOps::RVec<float> getRecoQ2s(ROOT::Math::PxPyPzEVector& Bvec,
-				     ROOT::VecOps::RVec<ROOT::Math::PxPyPzEVector>& Xvec)
+
+  
+  ROOT::VecOps::RVec<float> getRecoQ2s(ROOT::VecOps::RVec<ROOT::Math::PxPyPzEVector>& Bvec,
+					ROOT::VecOps::RVec<ROOT::Math::PxPyPzEVector>& Xvec)
 {
     ROOT::VecOps::RVec<float> q2s;
 
     for (size_t i = 0; i < Xvec.size(); ++i) {
       
-      float q2val = (Bvec - Xvec[i]).Dot(Bvec - Xvec[i]);
+      float q2val = (Bvec[i] - Xvec[i]).Dot(Bvec[i] - Xvec[i]);
 	if (q2val > 0.) 
 	  q2s.push_back(q2val);
     }
@@ -65,7 +67,7 @@ ROOT::VecOps::RVec<float> getRecoQ2s(ROOT::Math::PxPyPzEVector& Bvec,
   
     return q2s;
 }
-
+  
 ROOT::VecOps::RVec<float> getCosTl(ROOT::VecOps::RVec<ROOT::Math::PxPyPzEVector>& Lvec_L,
 				   ROOT::VecOps::RVec<ROOT::Math::PxPyPzEVector>& Lvec_Lbrest)
 {
@@ -79,21 +81,7 @@ ROOT::VecOps::RVec<float> getCosTl(ROOT::VecOps::RVec<ROOT::Math::PxPyPzEVector>
 }
 
 
-float getP(ROOT::VecOps::RVec<float>& E,
-	   float parent_mass)
-{
-    float out;
-
-    for (auto e : E){
-      float myval = e*e - parent_mass*parent_mass;
-      if (myval > 0.)
-        return std::sqrt(myval);
-    }
-
-    return 0.f;
-}
-  
-ROOT::VecOps::RVec<float> getRecoQ2Paper(const ROOT::VecOps::RVec<float>& energies,
+ROOT::VecOps::RVec<float> getRecoQ2Paper(ROOT::VecOps::RVec<float>& energies,
 					 float parent_mass,
 					 float child_mass)
 {
@@ -109,10 +97,10 @@ ROOT::VecOps::RVec<float> getRecoQ2Paper(const ROOT::VecOps::RVec<float>& energi
     return out;
 }
   
-ROOT::VecOps::RVec<ROOT::Math::PxPyPzEVector> makeLorentzVectors(const ROOT::VecOps::RVec<float>& px,
-								 const ROOT::VecOps::RVec<float>& py,
-								 const ROOT::VecOps::RVec<float>& pz,
-								 const ROOT::VecOps::RVec<float>& e)
+ROOT::VecOps::RVec<ROOT::Math::PxPyPzEVector> makeLorentzVectors(ROOT::VecOps::RVec<float>& px,
+								 ROOT::VecOps::RVec<float>& py,
+								 ROOT::VecOps::RVec<float>& pz,
+								 ROOT::VecOps::RVec<float>& e)
 {  
     ROOT::VecOps::RVec<ROOT::Math::PxPyPzEVector> p4s;
     p4s.reserve(px.size());
@@ -124,15 +112,61 @@ ROOT::VecOps::RVec<ROOT::Math::PxPyPzEVector> makeLorentzVectors(const ROOT::Vec
     return p4s;
 }  
 
+  ROOT::VecOps::RVec<ROOT::Math::PxPyPzEVector> makeBLorentzVectors(ROOT::VecOps::RVec<float>& X_px,
+								    ROOT::VecOps::RVec<float>& X_py,
+								    ROOT::VecOps::RVec<float>& X_pz,
+								    TVector3 & vec_thrust_unit,
+								    const double& B_p,
+								    const double& B_e)
+{  
+    ROOT::VecOps::RVec<ROOT::Math::PxPyPzEVector> p4s;
+    p4s.reserve(X_px.size());
 
-ROOT::VecOps::RVec<ROOT::Math::PxPyPzEVector> boostLorentzVector(ROOT::Math::PxPyPzEVector& Bvec,
+    for (size_t i = 0; i < X_px.size(); ++i) {
+      float nunu_p = B_p - sqrt(X_px[i]*X_px[i] + X_py[i]*X_py[i] + X_pz[i]*X_pz[i]);
+      //p4s.emplace_back(nunu_p*vec_thrust_unit.X() + X_px[i], nunu_p*vec_thrust_unit.Y() + X_py[i], nunu_p*vec_thrust_unit.Z() + X_pz[i], B_e);
+      p4s.emplace_back(B_p*vec_thrust_unit.X(), B_p*vec_thrust_unit.Y(), B_p*vec_thrust_unit.Z(), B_e);
+    }
+
+    return p4s;
+}  
+
+  std::tuple<ROOT::VecOps::RVec<ROOT::Math::PxPyPzEVector>,ROOT::VecOps::RVec<float>,ROOT::VecOps::RVec<float>> makeBLorentzVectors2(ROOT::VecOps::RVec<float>& X_px,
+								     ROOT::VecOps::RVec<float>& X_py,
+								     ROOT::VecOps::RVec<float>& X_pz,
+								     ROOT::VecOps::RVec<float>& X_e,
+								     TVector3 & vec_thrust_unit,
+								     double parent_mass,
+								     const float& nunu_e)
+{  
+    ROOT::VecOps::RVec<ROOT::Math::PxPyPzEVector> p4s_Lb;
+    ROOT::VecOps::RVec<float> p_Lb;
+    ROOT::VecOps::RVec<float> E_Lb;
+    p4s_Lb.reserve(X_px.size());
+    p_Lb.reserve(X_px.size());
+    E_Lb.reserve(X_px.size());
+
+    for (size_t i = 0; i < X_px.size(); ++i) {
+      E_Lb.emplace_back( nunu_e + X_e[i] );
+      p_Lb.emplace_back( sqrt(E_Lb[i]*E_Lb[i] - parent_mass*parent_mass) );
+      //float nunu_p = p_Lb[i] - sqrt(X_px[i]*X_px[i] + X_py[i]*X_py[i] + X_pz[i]*X_pz[i]);
+      //p4s_Lb.emplace_back(nunu_p*vec_thrust_unit.X() + X_px[i], nunu_p*vec_thrust_unit.Y() + X_py[i], nunu_p*vec_thrust_unit.Z() + X_pz[i], E_Lb[i]);
+      p4s_Lb.emplace_back(p_Lb[i]*vec_thrust_unit.X(), p_Lb[i]*vec_thrust_unit.Y(), p_Lb[i]*vec_thrust_unit.Z(), E_Lb[i]);
+    }
+
+    return std::make_tuple(p4s_Lb,p_Lb,E_Lb);
+}  
+  
+  
+
+ROOT::VecOps::RVec<ROOT::Math::PxPyPzEVector> boostLorentzVector(ROOT::VecOps::RVec<ROOT::Math::PxPyPzEVector>& Bvec,
 								 ROOT::VecOps::RVec<ROOT::Math::PxPyPzEVector>& Xvec)
 {  
     ROOT::VecOps::RVec<ROOT::Math::PxPyPzEVector> boostedVec;
     boostedVec.reserve(Xvec.size());
 
     for (size_t i = 0; i < Xvec.size(); ++i) {
-      boostedVec.emplace_back(ROOT::Math::Boost(Bvec.BoostToCM())(Xvec[i]));
+      boostedVec.emplace_back(ROOT::Math::Boost(Bvec[i].BoostToCM())(Xvec[i]));
     }
 
     return boostedVec;
@@ -148,6 +182,18 @@ ROOT::VecOps::RVec<float> getEnergies(ROOT::VecOps::RVec<ROOT::Math::PxPyPzEVect
     for (const auto& p : vecs)
         out.emplace_back(static_cast<float>(p.E()));
 
+    return out;
+}  
+
+ROOT::VecOps::RVec<float> getMom(ROOT::VecOps::RVec<ROOT::Math::PxPyPzEVector>& vecs)
+{
+    ROOT::VecOps::RVec<float> out;
+    out.reserve(vecs.size());
+
+    for (const auto& p : vecs){
+      float val = sqrt(p.Px()*p.Px() + p.Py()*p.Py() + p.Pz()*p.Pz());
+      out.emplace_back(static_cast<float>(val));
+    }
     return out;
 }  
 
